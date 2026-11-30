@@ -7,6 +7,8 @@ resources:
   - jaeger-workload.yaml
   - loki-workload.yaml
   - grafana-workload.yaml
+  - prometheus-kubelet-rbac.yaml
+  - kube-state-metrics.yaml
   - prometheus-workload.yaml
   - kafka-exporter-workload.yaml
 configMapGenerator:
@@ -28,10 +30,12 @@ configMapGenerator:
   - name: prometheus-config
     files:
       - prometheus.yaml
+      - release-rules.yaml
   - name: grafana-dashboard-providers
     files:
       - dashboards.yaml=grafana-dashboards.yaml
   - name: grafana-dashboards
     files:
       - service-overview.json=dashboards/service-overview.json
+      - reliability-patterns.json=dashboards/reliability-patterns.json
       - events-pipeline.json=dashboards/events-pipeline.json

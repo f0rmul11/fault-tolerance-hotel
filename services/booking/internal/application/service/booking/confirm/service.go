@@ -17,8 +17,7 @@ import (
 
 type Storage interface {
 	Create(context.Context, *entity.Booking, uuid.UUID) error
-	GetBookingsVersion(context.Context, uuid.UUID) (vo.Version, error)
-	UpdateBookingsVersion(context.Context, uuid.UUID, vo.Version) error
+	UpdateBookingsVersion(context.Context, uuid.UUID) (int64, error)
 }
 
 type Service struct {
@@ -38,27 +37,19 @@ func (s *Service) Confirm(ctx context.Context, booking *entity.Booking, key uuid
 	ctx, span := traces.Start(ctx, "service.booking.confirm.Confirm")
 	defer span.End()
 
-	version, err := s.storage.GetBookingsVersion(ctx, booking.GuestID())
-	if err != nil {
-		return nil, err
-	}
-
-	if expectedVersion != version.Current() {
-		return nil, app.NewConflictErr("Список броней изменился. Обновите список перед новой операцией")
-	}
-
-	err = transaction.Exec(ctx, func(txCtx context.Context) error {
+	err := transaction.Exec(ctx, func(txCtx context.Context) error {
 		if !limits.Allows(booking.Period()) {
 			return app.NewBusinessErr("Длительность бронирования не соответствует условиям номера")
 		}
 
-		version.Inc()
-
-		if err = s.storage.UpdateBookingsVersion(txCtx, booking.GuestID(), version); err != nil {
+		version, err := s.storage.UpdateBookingsVersion(txCtx, booking.GuestID())
+		if err != nil {
 			return err
 		}
-
-		if err = s.storage.Create(txCtx, booking, key); err != nil {
+		if version-1 != expectedVersion {
+			return app.NewConflictErr("Версия списка броней изменилась")
+		}
+		if err := s.storage.Create(txCtx, booking, key); err != nil {
 			return err
 		}
 

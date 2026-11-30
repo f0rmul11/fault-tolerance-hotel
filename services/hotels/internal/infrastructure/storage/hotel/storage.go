@@ -10,6 +10,7 @@ import (
 
 	entity "hotels/internal/domain/entity/hotel"
 	"hotels/internal/infrastructure/storage/hotel/dao"
+	"hotels/internal/pkg/connector/postgres"
 	app "hotels/internal/pkg/hotelserror"
 	"hotels/internal/pkg/telemetry/traces"
 	"hotels/internal/pkg/transaction/wrapper"
@@ -33,6 +34,7 @@ func (s *Storage) Get(ctx context.Context, id uuid.UUID) (*entity.Hotel, error) 
 		where id = $1
 	`
 	var row dao.Hotel
+	ctx = postgres.WithQueryName(ctx, "get_hotel_by_id")
 	if err := pgxscan.Get(ctx, s.db.Pool(ctx), &row, query, id); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, app.NewNotFoundErr("Отель не найден", err)
@@ -57,6 +59,7 @@ func (s *Storage) List(ctx context.Context, limit, offset int) ([]*entity.Hotel,
 	`
 
 	var rows []dao.Hotel
+	ctx = postgres.WithQueryName(ctx, "list_hotels")
 	if err := pgxscan.Select(ctx, s.db.Pool(ctx), &rows,
 		query, limit, offset,
 	); err != nil {

@@ -1,9 +1,9 @@
 package config
 
 import (
-	"fmt"
 	"time"
 
+	"booking/internal/pkg/connector/postgres"
 	"booking/internal/pkg/inbox"
 	"booking/internal/pkg/outbox"
 )
@@ -28,15 +28,10 @@ type Graceful struct {
 
 const BookingEventsTopic = "booking.events.v1"
 
-type Postgres struct {
-	MaxConnections     int32         `yaml:"max_connections"`
-	MinConnections     int32         `yaml:"min_connections"`
-	MaxIdleConnections int32         `yaml:"max_idle_connections"`
-	MaxConnLifetime    time.Duration `yaml:"max_conn_lifetime"`
-}
+type Postgres = postgres.Config
 
 type Outbox struct {
-	Limits outbox.Config          `yaml:"limits"`
+	Limits outbox.Config            `yaml:"limits"`
 	Topics map[string]OutboxHandler `yaml:"topics"`
 }
 
@@ -49,23 +44,6 @@ type OutboxHandler struct {
 type Worker struct {
 	Interval    time.Duration `yaml:"interval"`
 	Concurrency int           `yaml:"concurrency"`
-}
-
-// Validate проверяет границы параметров пула без создания соединений.
-func (p Postgres) Validate() error {
-	if p.MaxConnections < 1 {
-		return fmt.Errorf("максимальное число соединений PostgreSQL должно быть положительным")
-	}
-	if p.MinConnections < 0 || p.MinConnections > p.MaxConnections {
-		return fmt.Errorf("минимальное число соединений PostgreSQL должно быть от 0 до максимального")
-	}
-	if p.MaxIdleConnections < 0 || p.MaxIdleConnections > p.MaxConnections {
-		return fmt.Errorf("число свободных соединений PostgreSQL должно быть от 0 до максимального")
-	}
-	if p.MaxConnLifetime <= 0 {
-		return fmt.Errorf("срок жизни соединения PostgreSQL должен быть положительным")
-	}
-	return nil
 }
 
 const CheckinEventsTopic = "checkin.events.v1"

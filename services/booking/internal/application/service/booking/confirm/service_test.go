@@ -20,7 +20,10 @@ type storageFake struct {
 	version  int64
 	stateErr error
 	created  int
-	states   int
+}
+
+func (s *storageFake) UpdateBookingsVersion(context.Context, uuid.UUID) (int64, error) {
+	return s.version + 1, s.stateErr
 }
 
 func (s *storageFake) Create(context.Context, *entity.Booking, uuid.UUID) error {
@@ -58,15 +61,6 @@ func TestConcurrentInsertConflictDoesNotPublishEvent(t *testing.T) {
 	if len(flusher.events) != 0 {
 		t.Fatalf("conflicting request published %d events", len(flusher.events))
 	}
-}
-
-func (s *storageFake) GetBookingsVersion(_ context.Context, guestID uuid.UUID) (vo.Version, error) {
-	return vo.Version{Old: s.version}, nil
-}
-
-func (s *storageFake) UpdateBookingsVersion(context.Context, uuid.UUID, vo.Version) error {
-	s.states++
-	return s.stateErr
 }
 
 func TestVersionConflictStopsCreation(t *testing.T) {

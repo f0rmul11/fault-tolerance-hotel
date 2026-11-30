@@ -4,22 +4,23 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus"
 
-	"hotels/config"
 	"hotels/internal/pkg/closer"
 )
 
-func Pool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+func Pool(ctx context.Context, dsn string, settings Config) (*pgxpool.Pool, error) {
 	// конфигурируем пул
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, err
 	}
 
-	cfg.MaxConns = config.Instance().Postgres.MaxConnections
-	cfg.MinConns = config.Instance().Postgres.MinConnections
-	cfg.MinIdleConns = config.Instance().Postgres.MaxIdleConnections
-	cfg.MaxConnLifetime = config.Instance().Postgres.MaxConnLifetime
+	cfg.ConnConfig.Tracer = Tracer{}
+	cfg.MaxConns = settings.MaxConnections
+	cfg.MinConns = settings.MinConnections
+	cfg.MinIdleConns = settings.MaxIdleConnections
+	cfg.MaxConnLifetime = settings.MaxConnLifetime
 
 	// создаем пул
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
@@ -27,15 +28,19 @@ func Pool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 		return nil, err
 	}
 
+	if err = pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	collector := NewPoolCollector(pool)
+	if err = prometheus.Register(collector); err != nil {
+		pool.Close()
+		return nil, err
+	}
 	closer.Add(func() error {
+		prometheus.Unregister(collector)
 		pool.Close()
 		return nil
 	})
-
-	// ping
-	if err = pool.Ping(ctx); err != nil {
-		return nil, err
-	}
-
 	return pool, nil
 }

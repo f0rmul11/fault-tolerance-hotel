@@ -160,7 +160,7 @@ OpenTelemetry Collector, Jaeger, Loki, Prometheus и Grafana включены в
 Первый `up` с новыми портами перезапускает контейнер k3s с сохранением его тома.
 [Устройство, команды и ограничения](deploy/observability/README.md).
 
-[Service Overview](http://localhost:3000/d/hotelflow-service-overview) — готовый дашборд в папке **HotelFlow**. В поле **Service** можно искать и выбирать сервис; **Protocol** переключает HTTP/gRPC. Раскрывающийся ряд **Errors** показывает доли ответов, технические ошибки и клиентские отказы по обработчикам. [Как читать графики и провести демонстрацию сбоя](deploy/observability/service-overview.md).
+[Service Overview](http://localhost:3000/d/hotelflow-service-overview) — готовый дашборд в папке **HotelFlow**. В поле **Service** можно искать и выбирать сервис; **Protocol** переключает HTTP/gRPC. Ряд **Main graphs** показывает частоту запросов по диапазонам времени ответа, квантили и входящий RPS. Раскрывающийся ряд **Errors** показывает доли ответов, технические ошибки и клиентские отказы по обработчикам. [Как читать графики и провести демонстрацию сбоя](deploy/observability/service-overview.md).
 
 ## Урок 5: серверный rate limiter
 
@@ -178,7 +178,7 @@ OpenTelemetry Collector, Jaeger, Loki, Prometheus и Grafana включены в
 затем изучите [четыре учебных алгоритма](services/check-in/internal/pkg/ratelimit/algorithms/).
 В сервисе используется `golang.org/x/time/rate`; учебные алгоритмы предназначены
 для самостоятельного разбора. Они входят в обычный `make test`.
-В Grafana Service Overview добавлены панели Rate limiter: допуски, отказы,
+Дашборд [Reliability Patterns](http://localhost:3000/d/hotelflow-reliability-patterns) содержит панели Load shedding и Rate limiter: допуски, отказы,
 баланс токенов и параметры квоты.
 
 ```bash

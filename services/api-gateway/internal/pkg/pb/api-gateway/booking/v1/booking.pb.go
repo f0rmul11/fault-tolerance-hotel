@@ -541,7 +541,7 @@ type ListBookingsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Все брони гостя, включая отменённые, по времени создания и UUID.
 	Bookings []*BookingView `protobuf:"bytes,1,rep,name=bookings,proto3" json:"bookings,omitempty"`
-	// Версия списка: меняется при создании, активации и отмене, но не при повторе.
+	// Версия списка гостя из bookings_state. При отсутствии записи равна 0.
 	BookingsVersion int64 `protobuf:"varint,2,opt,name=bookings_version,json=bookingsVersion,proto3" json:"bookings_version,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache

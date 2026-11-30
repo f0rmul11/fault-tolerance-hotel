@@ -8,6 +8,7 @@ import (
 	"github.com/lib/pq"
 	"github.com/samber/lo"
 
+	"review/internal/pkg/connector/postgres"
 	"review/internal/pkg/outbox/message"
 	"review/internal/pkg/telemetry/traces"
 	"review/internal/pkg/transaction/wrapper"
@@ -51,6 +52,7 @@ func (s Storage) SaveMessages(ctx context.Context, messages message.Messages) (e
 			unnest($7::timestamp[]) as created_at;
 	`
 
+	ctx = postgres.WithQueryName(ctx, "save_outbox_messages")
 	_, err = s.wrapper.Pool(ctx).Exec(ctx, sql,
 		messages.EntitiesIDs(),
 		messages.Topics(),
@@ -81,6 +83,7 @@ func (s Storage) MarkAsProcessed(ctx context.Context, messages message.Messages)
 		where outbox.id = tmp.id;
 	`
 
+	ctx = postgres.WithQueryName(ctx, "mark_outbox_processed")
 	_, err := s.wrapper.Pool(ctx).Exec(ctx, sql,
 		pq.Array(messages.IDs()),
 		pq.Array(messages.ProcessedAt()),
@@ -107,6 +110,7 @@ func (s Storage) GetPendingMessages(ctx context.Context, keysLimit, messagesLimi
 
 	var lockedKeys []string
 	// блокируем ключи
+	ctx = postgres.WithQueryName(ctx, "lock_outbox_keys")
 	err := pgxscan.Select(ctx, s.wrapper.Pool(ctx), &lockedKeys, lockSql, keysLimit)
 	if err != nil {
 		return nil, err
@@ -123,6 +127,7 @@ func (s Storage) GetPendingMessages(ctx context.Context, keysLimit, messagesLimi
 
 	var messages []*Message
 
+	ctx = postgres.WithQueryName(ctx, "get_pending_outbox_messages")
 	err = pgxscan.Select(ctx, s.wrapper.Pool(ctx), &messages, sql,
 		pq.Array(lockedKeys),
 		messagesLimit,
@@ -149,6 +154,7 @@ func (s Storage) GetTopicsLag(ctx context.Context) (map[string]int64, error) {
 		Topic string
 		Lag   int64
 	}
+	ctx = postgres.WithQueryName(ctx, "get_outbox_lag")
 	if err := pgxscan.Select(ctx, s.wrapper.Pool(ctx), &rows, query); err != nil {
 		return nil, err
 	}

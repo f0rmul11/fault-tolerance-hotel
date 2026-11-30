@@ -175,6 +175,6 @@ message ListBookingsResponse {
   // Все брони гостя, включая отменённые, по времени создания и UUID.
   repeated BookingView bookings = 1;
 
-  // Версия списка: меняется при создании, активации и отмене, но не при повторе.
+  // Версия списка гостя из bookings_state. При отсутствии записи равна 0.
   int64 bookings_version = 2;
 }

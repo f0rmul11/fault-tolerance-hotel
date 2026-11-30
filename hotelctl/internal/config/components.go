@@ -143,6 +143,7 @@ func (c Config) ObservabilityComponents() []Service {
 		{Name: "grafana", Deployment: "grafana", Namespace: "hotelflow"},
 		{Name: "prometheus", Deployment: "prometheus", Namespace: "hotelflow"},
 		{Name: "kafka-exporter", Deployment: "kafka-exporter", Namespace: "hotelflow"},
+		{Name: "kube-state-metrics", Deployment: "kube-state-metrics", Namespace: "hotelflow"},
 	}
 }
 

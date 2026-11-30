@@ -14,6 +14,7 @@ import (
 	checkindto "check-in/internal/dto/checkin"
 	"check-in/internal/infrastructure/storage/checkin/dao"
 	app "check-in/internal/pkg/checkinerror"
+	"check-in/internal/pkg/connector/postgres"
 	"check-in/internal/pkg/telemetry/traces"
 	"check-in/internal/pkg/transaction/wrapper"
 )
@@ -50,6 +51,7 @@ func (s *Storage) Create(ctx context.Context, c *entity.CheckIn) error {
 		on conflict (booking_id) do nothing
 	`
 
+	ctx = postgres.WithQueryName(ctx, "create_checkin")
 	_, err := s.db.Pool(ctx).Exec(ctx, query,
 		c.ID(),
 		c.BookingID(),
@@ -76,6 +78,7 @@ func (s *Storage) Get(ctx context.Context, bookingID uuid.UUID) (*entity.CheckIn
 	`
 
 	var row dao.CheckIn
+	ctx = postgres.WithQueryName(ctx, "get_checkin_by_booking_id")
 	if err := pgxscan.Get(ctx, s.db.Pool(ctx), &row, query, bookingID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, app.NewNotFoundErr("Заселение не найдено", err)
@@ -99,6 +102,7 @@ func (s *Storage) ListArrivals(ctx context.Context, p vo.Period) ([]*entity.Chec
 	`
 
 	var rows []dao.CheckIn
+	ctx = postgres.WithQueryName(ctx, "list_arrivals")
 	if err := pgxscan.Select(ctx, s.db.Pool(ctx), &rows, query, p.Start(), p.End()); err != nil {
 		return nil, err
 	}
@@ -135,6 +139,7 @@ func (s *Storage) ClaimRequest(ctx context.Context, r checkindto.Request) (bool,
 			and key = $2
 	`
 
+	ctx = postgres.WithQueryName(ctx, "claim_checkin_request")
 	tag, err := s.db.Pool(ctx).Exec(ctx, insertQuery, r.ActorID, r.Key, r.BookingID, string(r.Action))
 	if err != nil {
 		return false, err
@@ -143,6 +148,7 @@ func (s *Storage) ClaimRequest(ctx context.Context, r checkindto.Request) (bool,
 		return true, nil
 	}
 	var row dao.Request
+	ctx = postgres.WithQueryName(ctx, "get_checkin_request")
 	if err := pgxscan.Get(
 		ctx,
 		s.db.Pool(ctx),
@@ -221,6 +227,7 @@ func (s *Storage) Save(ctx context.Context, objects ...*entity.CheckIn) error {
 		requestedAt = append(requestedAt, c.RequestedAt())
 		failures = append(failures, c.Failure())
 	}
+	ctx = postgres.WithQueryName(ctx, "save_checkins")
 	tag, err := s.db.Pool(ctx).Exec(ctx, query,
 		ids,
 		statuses,

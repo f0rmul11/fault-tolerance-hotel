@@ -8,6 +8,7 @@ import (
 	"github.com/georgysavva/scany/v2/pgxscan"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"booking/internal/pkg/connector/postgres"
 	"booking/internal/pkg/outbox/message"
 	"booking/internal/pkg/transaction/abstract"
 	"booking/internal/pkg/transaction/wrapper"
@@ -59,6 +60,7 @@ func (s *Storage) SaveMessages(ctx context.Context, messages []message.Message) 
 	}
 
 	// PostgreSQL назначает id в порядке событий, transaction_id общий для всей транзакции.
+	ctx = postgres.WithQueryName(ctx, "save_outbox_messages")
 	tag, err := s.db.Pool(ctx).Exec(ctx, query, topics, partitions, keys, bodies, headers)
 	if err != nil {
 		return err
@@ -94,6 +96,7 @@ func (s *Storage) GetPendingMessages(ctx context.Context, topic string, partitio
 	db := s.db.Pool(ctx)
 	var page Page
 
+	ctx = postgres.WithQueryName(ctx, "lock_outbox_offset")
 	err := pgxscan.Get(ctx, db, &page.Start, lockOffset, topic, partitionID)
 	if pgxscan.NotFound(err) {
 		return Page{}, nil
@@ -123,6 +126,7 @@ func (s *Storage) GetPendingMessages(ctx context.Context, topic string, partitio
 		limit $5
 	`
 
+	ctx = postgres.WithQueryName(ctx, "read_outbox_page")
 	err = pgxscan.Select(ctx, db, &page.Messages, readPage,
 		topic, partitionID,
 		page.Start.TransactionID, page.Start.ID,
@@ -159,6 +163,7 @@ func (s *Storage) SamplePending(ctx context.Context, topic string, partitionID i
 	`
 
 	var pending int64
+	ctx = postgres.WithQueryName(ctx, "sample_pending_outbox")
 	err := pgxscan.Get(ctx, s.db.Pool(ctx), &pending, query, topic, partitionID, limit)
 	return pending, err
 }
@@ -181,6 +186,7 @@ func (s *Storage) AdvanceOffset(ctx context.Context, topic string, partitionID i
 			and (last_xid, last_id) < ($5, $6)
 	`
 
+	ctx = postgres.WithQueryName(ctx, "advance_outbox_offset")
 	tag, err := s.db.Pool(ctx).Exec(ctx, query,
 		topic, partitionID,
 		from.TransactionID, from.ID,

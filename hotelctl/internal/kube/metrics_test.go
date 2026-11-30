@@ -23,8 +23,8 @@ func TestObservabilityUsesOTLPForAllSignals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.ObservabilityComponents()) != 6 {
-		t.Fatal("observability must contain five backends and the Kafka exporter")
+	if len(c.ObservabilityComponents()) != 7 {
+		t.Fatal("observability must contain five backends and the Kafka and Kubernetes exporters")
 	}
 	deployments, pvcs := 0, 0
 	for _, object := range objects {
@@ -53,10 +53,18 @@ func TestObservabilityUsesOTLPForAllSignals(t *testing.T) {
 						t.Fatal("collector must not scrape applications or infrastructure")
 					}
 				}
-				if strings.HasPrefix(object.GetName(), "prometheus-config-") {
+				if strings.HasPrefix(object.GetName(), "prometheus-config-") && name == "prometheus.yaml" {
 					jobs := parsed["scrape_configs"].([]any)
-					if len(jobs) != 1 || jobs[0].(map[string]any)["job_name"] != "kafka-exporter" {
-						t.Fatal("Prometheus must scrape the Kafka exporter and receive application metrics via OTLP")
+					expected := map[string]bool{"kafka-exporter": true, "kube-state-metrics": true, "kubelet-cadvisor": true}
+					for _, job := range jobs {
+						jobName := job.(map[string]any)["job_name"].(string)
+						if !expected[jobName] {
+							t.Fatalf("unexpected scrape job %s", jobName)
+						}
+						delete(expected, jobName)
+					}
+					if len(expected) != 0 {
+						t.Fatalf("missing scrape jobs: %v", expected)
 					}
 				}
 				if strings.HasPrefix(object.GetName(), "grafana-datasources-") {
@@ -68,7 +76,7 @@ func TestObservabilityUsesOTLPForAllSignals(t *testing.T) {
 			}
 		}
 	}
-	if deployments != 6 || pvcs != 3 {
+	if deployments != 7 || pvcs != 3 {
 		t.Fatalf("deployments=%d PVCs=%d", deployments, pvcs)
 	}
 }

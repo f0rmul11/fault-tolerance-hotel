@@ -250,7 +250,8 @@ func (a *App) initHealthCheck(_ context.Context) error {
 }
 
 func (a *App) initPostgres(ctx context.Context) error {
-	pool, err := postgres.Pool(ctx, config.Instance().PostgresDSN)
+	cfg := config.Instance()
+	pool, err := postgres.Pool(ctx, cfg.PostgresDSN, cfg.Postgres)
 	if err != nil {
 		return fmt.Errorf("[POSTGRES] Не удалось инициализировать pool: %w", err)
 	}

@@ -8,6 +8,7 @@ import (
 
 	entity "review/internal/domain/entity/rating"
 	"review/internal/infrastructure/storage/rating/dao"
+	"review/internal/pkg/connector/postgres"
 	app "review/internal/pkg/reviewerror"
 	"review/internal/pkg/telemetry/traces"
 	"review/internal/pkg/transaction/wrapper"
@@ -32,6 +33,7 @@ func (s *Storage) Save(ctx context.Context, rating *entity.Rating) error {
 			updated_at = excluded.updated_at
 		where ratings.version = $6
 	`
+	ctx = postgres.WithQueryName(ctx, "save_hotel_rating")
 	result, err := s.db.Pool(ctx).Exec(ctx, query,
 		rating.ID(), rating.TotalStars(), rating.ReviewCount(),
 		rating.Version(), rating.UpdatedAt(), rating.OldVersion(),
@@ -60,6 +62,7 @@ func (s *Storage) Get(ctx context.Context, ids []uuid.UUID) ([]*entity.Rating, e
 		return nil, nil
 	}
 	var rows []dao.Rating
+	ctx = postgres.WithQueryName(ctx, "get_hotel_ratings")
 	if err := pgxscan.Select(ctx, s.db.Pool(ctx), &rows,
 		query, ids,
 	); err != nil {

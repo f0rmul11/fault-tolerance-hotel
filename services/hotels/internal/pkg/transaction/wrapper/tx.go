@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/samber/lo"
 
+	"hotels/internal/pkg/connector/postgres"
 	"hotels/internal/pkg/transaction/abstract"
 )
 
@@ -45,7 +46,7 @@ func (t *Tx) Commit() error {
 	}
 
 	t.err = nil
-	return t.tx.Commit(t.ctx)
+	return t.tx.Commit(postgres.WithQueryName(t.ctx, "tx_commit"))
 }
 
 func (t *Tx) Rollback() error {
@@ -56,7 +57,7 @@ func (t *Tx) Rollback() error {
 	t.err = nil
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.ctx), 5*time.Second)
 	defer cancel()
-	return t.tx.Rollback(ctx)
+	return t.tx.Rollback(postgres.WithQueryName(ctx, "tx_rollback"))
 }
 
 func (t *Tx) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
@@ -87,7 +88,7 @@ func (t *Tx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
 
 func (t *Tx) begin() {
 	if t.tx == nil && t.err == nil {
-		tx, err := t.pool.BeginTx(t.ctx, t.opts)
+		tx, err := t.pool.BeginTx(postgres.WithQueryName(t.ctx, "tx_begin"), t.opts)
 		if err != nil {
 			t.err = err
 			return

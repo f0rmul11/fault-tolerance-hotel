@@ -1,0 +1,44 @@
+groups:
+  - name: hotelflow-releases
+    interval: 5s
+    query_offset: 0s
+    rules:
+      # Deployment revisions belong to ReplicaSets. Keep names and revision distinct for rollbacks.
+      - record: hotelflow:replicaset_revision:info
+        expr: |
+          max by (namespace, replicaset, service_name, revision) (
+            label_replace(kube_replicaset_owner{owner_kind="Deployment",owner_is_controller="true",owner_name=~"api-gateway|booking|check-in|hotels|review|notification"},
+              "service_name", "$1", "owner_name", "(.+)")
+            * on (namespace, replicaset) group_left(revision)
+              label_replace(kube_replicaset_annotations{annotation_deployment_kubernetes_io_revision=~"[0-9]+"},
+                "revision", "$1", "annotation_deployment_kubernetes_io_revision", "(.+)")
+          )
+      - record: hotelflow:pod_release:info
+        expr: |
+          max by (namespace, pod, replicaset, service_name, revision) (
+            label_replace(kube_pod_owner{owner_kind="ReplicaSet",owner_is_controller="true"},
+              "replicaset", "$1", "owner_name", "(.+)")
+            * on (namespace, replicaset) group_left(service_name, revision)
+              hotelflow:replicaset_revision:info
+            and on (namespace, pod) (kube_pod_status_phase{phase="Running"} == 1)
+          )
+      - record: hotelflow:instance_release:info
+        expr: |
+          max by (instance, service_name, replicaset, revision) (
+            label_replace(target_info{service_namespace="hotelflow",k8s_pod_name!=""}, "pod", "$1", "k8s_pod_name", "(.+)")
+            * on (service_name, pod) group_left(replicaset, revision) hotelflow:pod_release:info
+          )
+      # A fresh ReplicaSet has an authoritative Kubernetes creation timestamp.
+      # Reused ReplicaSets have a revision-history annotation and keep their original creation date.
+      - record: hotelflow:release_created_seconds
+        expr: |
+          kube_replicaset_created
+          * on (namespace, replicaset) group_left(service_name, revision) hotelflow:replicaset_revision:info
+          unless on (namespace, replicaset) kube_replicaset_annotations{annotation_deployment_kubernetes_io_revision_history!=""}
+      - record: hotelflow:release_reactivated_seconds
+        expr: |
+          (
+            timestamp(hotelflow:replicaset_revision:info)
+            unless on (namespace, replicaset, revision) hotelflow:replicaset_revision:info offset 5s
+          )
+          and on (namespace, replicaset) hotelflow:replicaset_revision:info offset 5s

@@ -3,11 +3,14 @@ package booking
 import (
 	"context"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/require"
 
 	"booking/internal/domain/entity"
 	"booking/internal/domain/vo"
@@ -114,4 +117,64 @@ func TestCreate(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestListVersionPostgres(t *testing.T) {
+	dsn := os.Getenv("BOOKING_TEST_DSN")
+	if dsn == "" {
+		t.Skip("set BOOKING_TEST_DSN to a migrated PostgreSQL")
+	}
+	ctx := t.Context()
+	pool, err := pgxpool.New(ctx, dsn)
+	require.NoError(t, err)
+	t.Cleanup(pool.Close)
+	tx, err := pool.Begin(ctx)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = tx.Rollback(context.Background())
+	})
+	store := New(databaseFake{tx})
+	guest := uuid.Must(uuid.NewV4())
+	var zero int64
+	empty, err := store.List(ctx, guest)
+	require.NoError(t, err)
+	require.Equal(t, zero, empty.Version.Current())
+	require.NotNil(t, empty.Bookings)
+	require.Empty(t, empty.Bookings)
+
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	period, err := vo.NewPeriod(at, at.Add(24*time.Hour))
+	require.NoError(t, err)
+	room := at.UnixNano()
+	book, err := entity.NewBooking(uuid.Must(uuid.NewV4()), guest, room, uuid.Must(uuid.NewV4()), period, at)
+	require.NoError(t, err)
+	key := uuid.Must(uuid.NewV4())
+	require.NoError(t, store.Create(ctx, book, key))
+
+	legacy, err := store.List(ctx, guest)
+	require.NoError(t, err)
+	require.Len(t, legacy.Bookings, 1)
+	single, err := store.Get(ctx, book.ID())
+	require.NoError(t, err)
+	require.Equal(t, book, single)
+	require.Equal(t, single, legacy.Bookings[0])
+
+	one, err := store.UpdateBookingsVersion(ctx, guest)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, one)
+	current, err := store.List(ctx, guest)
+	require.NoError(t, err)
+	require.Equal(t, one, current.Version.Current())
+	require.Len(t, current.Bookings, 1)
+	require.Equal(t, single, current.Bookings[0])
+
+	_, err = tx.Exec(ctx, "delete from public.bookings where guest_id = $1", guest)
+	require.NoError(t, err)
+	two, err := store.UpdateBookingsVersion(ctx, guest)
+	require.NoError(t, err)
+	require.EqualValues(t, 2, two)
+	list, err := store.List(ctx, guest)
+	require.NoError(t, err)
+	require.Equal(t, two, list.Version.Current())
+	require.Empty(t, list.Bookings)
 }

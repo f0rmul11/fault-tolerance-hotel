@@ -17,7 +17,7 @@ var serverRequests = promauto.NewCounterVec(prometheus.CounterOpts{
 var serverDuration = promauto.NewHistogramVec(prometheus.HistogramOpts{
 	Name:    "hotelflow_server_request_duration_seconds",
 	Help:    "Server request duration from transport arrival to server completion, in seconds.",
-	Buckets: []float64{0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30},
+	Buckets: []float64{0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 2.5, 5, 10, 30},
 }, []string{"protocol", "handler", "code"})
 
 func grpcCategory(code codes.Code) string {

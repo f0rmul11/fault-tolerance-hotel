@@ -9,6 +9,7 @@ import (
 	"github.com/lib/pq"
 	"github.com/samber/lo"
 
+	"check-in/internal/pkg/connector/postgres"
 	"check-in/internal/pkg/inbox/message"
 	"check-in/internal/pkg/telemetry/traces"
 	"check-in/internal/pkg/transaction/wrapper"
@@ -79,6 +80,7 @@ func (s Storage) SaveMessages(ctx context.Context, messages message.Messages) (e
 		from unique_messages;
 	`
 
+	ctx = postgres.WithQueryName(ctx, "save_inbox_messages")
 	_, err = s.wrapper.Pool(ctx).Exec(ctx, sql,
 		messages.EntitiesIDs(),
 		messages.CorrelationIDs(),
@@ -113,6 +115,7 @@ func (s Storage) GetPendingMessages(ctx context.Context, topic string, messagesL
 
 	var messages []*Message
 
+	ctx = postgres.WithQueryName(ctx, "get_pending_inbox_messages")
 	err := pgxscan.Select(ctx, s.wrapper.Pool(ctx), &messages, sql, topic, messagesLimit)
 	if err != nil {
 		return nil, err
@@ -137,6 +140,7 @@ func (s Storage) GetBrokenMessages(ctx context.Context, topic string, messagesLi
 
 	var messages []*Message
 
+	ctx = postgres.WithQueryName(ctx, "get_broken_inbox_messages")
 	err := pgxscan.Select(ctx, s.wrapper.Pool(ctx), &messages, sql, topic, messagesLimit)
 	if err != nil {
 		return nil, err
@@ -180,6 +184,7 @@ func (s Storage) MarkAsProcessed(ctx context.Context, messages message.Messages)
 		where inbox.id = tmp.id
 	`
 
+	ctx = postgres.WithQueryName(ctx, "mark_inbox_processed")
 	_, err := s.wrapper.Pool(ctx).Exec(ctx, sql,
 		pq.Array(messagesIDs),
 		pq.Array(messagesProcessedAt),
@@ -202,6 +207,7 @@ func (s Storage) GetTopicsLag(ctx context.Context) (map[string]int64, error) {
 		Topic string
 		Lag   int64
 	}
+	ctx = postgres.WithQueryName(ctx, "get_inbox_lag")
 	if err := pgxscan.Select(ctx, s.wrapper.Pool(ctx), &rows, query); err != nil {
 		return nil, err
 	}

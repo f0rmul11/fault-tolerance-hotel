@@ -1,6 +1,10 @@
 package config
 
-import "time"
+import (
+	"time"
+
+	"hotels/internal/pkg/connector/postgres"
+)
 
 const ReviewEventsTopic = "review.rating.events.v1"
 
@@ -41,9 +45,4 @@ type Graceful struct {
 	Timeout time.Duration `yaml:"timeout" env:"GRACEFUL_TIMEOUT"`
 }
 
-type Postgres struct {
-	MaxConnections     int32         `yaml:"max_connections"`
-	MinConnections     int32         `yaml:"min_connections"`
-	MaxIdleConnections int32         `yaml:"max_idle_connections"`
-	MaxConnLifetime    time.Duration `yaml:"max_conn_lifetime"`
-}
+type Postgres = postgres.Config

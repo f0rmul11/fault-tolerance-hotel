@@ -1,6 +1,6 @@
 # Наблюдаемость HotelFlow: трейсы, логи и метрики
 
-Шесть приложений отправляют трейсы, структурированные логи и метрики глобального Prometheus registry по OTLP/gRPC в один OpenTelemetry Collector. Он направляет сигналы в Jaeger memory, Loki и Prometheus. Grafana показывает метрики, логи и ссылки на трейсы. JSON stdout сохраняется; повторного сбора stdout нет. Метрики Kafka собирает отдельный Kafka Exporter.
+Шесть приложений отправляют трейсы, структурированные логи и метрики глобального Prometheus registry по OTLP/gRPC в один OpenTelemetry Collector. Он направляет сигналы в Jaeger memory, Loki и Prometheus. Grafana показывает метрики, логи и ссылки на трейсы. JSON stdout сохраняется; повторного сбора stdout нет. Метрики Kafka собирает Kafka Exporter. Prometheus получает CPU, память и сетевой трафик подов от kubelet/cAdvisor, а владельцев подов и ревизии ReplicaSet — от kube-state-metrics.
 
 ```mermaid
 flowchart LR
@@ -9,6 +9,8 @@ flowchart LR
   collector -->|"OTLP/HTTP /otlp/v1/logs"| loki["Loki — PVC 10Gi"]
   grafana["Grafana localhost:3000"] -->|"LogQL"| loki
   collector -->|"OTLP/HTTP /api/v1/otlp/v1/metrics"| prometheus["Prometheus — PVC 10Gi"]
+  prometheus -->|"scrape"| cadvisor["kubelet/cAdvisor"]
+  prometheus -->|"scrape"| ksm["kube-state-metrics"]
   grafana -->|"PromQL"| prometheus
   grafana -.->|"trace_id link"| jaeger
   browser["localhost:16686"] -->|"Docker loopback → NodePort30686"| jaeger
@@ -41,7 +43,7 @@ make build
 ./bin/hotelctl logs jaeger -f
 ```
 
-В `components`, `status`, `start/stop/restart/logs` доступны `otel-collector`, `jaeger`, `loki`, `grafana` и `prometheus`. `hotelctl deploy <service>` также применяет единый набор observability manifests. `observability.enabled: false` отключает экспорт всех трех сигналов при последующем deploy приложений; это не удаляет ранее созданные Kubernetes ресурсы.
+В `components`, `status`, `start/stop/restart/logs` доступны `otel-collector`, `jaeger`, `loki`, `grafana`, `prometheus`, `kafka-exporter` и `kube-state-metrics`. `hotelctl deploy <service>` также применяет единый набор observability manifests. `observability.enabled: false` отключает экспорт всех трех сигналов при последующем deploy приложений; это не удаляет ранее созданные Kubernetes ресурсы.
 
 ## Конфигурация и память
 

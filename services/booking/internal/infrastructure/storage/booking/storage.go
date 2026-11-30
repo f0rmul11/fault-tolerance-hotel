@@ -14,6 +14,7 @@ import (
 	"booking/internal/domain/vo"
 	"booking/internal/infrastructure/storage/booking/dao"
 	app "booking/internal/pkg/bookingerror"
+	"booking/internal/pkg/connector/postgres"
 	"booking/internal/pkg/telemetry/traces"
 	"booking/internal/pkg/transaction/wrapper"
 )
@@ -52,6 +53,7 @@ func (s *Storage) Create(ctx context.Context, b *entity.Booking, key uuid.UUID) 
 		)
 		on conflict (guest_id, idempotency_key) do nothing
 	`
+	ctx = postgres.WithQueryName(ctx, "create_booking")
 	tag, err := s.db.Pool(ctx).Exec(ctx, query,
 		b.ID(),
 		b.GuestID(),
@@ -98,6 +100,7 @@ func (s *Storage) Get(ctx context.Context, id uuid.UUID) (*entity.Booking, error
 		where id = $1
 	`
 	var row dao.Booking
+	ctx = postgres.WithQueryName(ctx, "get_booking_by_id")
 	if err := pgxscan.Get(ctx, s.db.Pool(ctx), &row, query, id); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, app.NewNotFoundErr("Бронь не найдена", err)
@@ -119,6 +122,7 @@ func (s *Storage) FindByKey(ctx context.Context, guestID, key uuid.UUID) (*entit
 			and idempotency_key = $2
 	`
 	var row dao.Booking
+	ctx = postgres.WithQueryName(ctx, "find_booking_by_idempotency_key")
 	if err := pgxscan.Get(ctx, s.db.Pool(ctx), &row, query, guestID, key); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
@@ -146,6 +150,7 @@ func (s *Storage) FreeRooms(ctx context.Context, roomIDs []int64, period vo.Peri
 		order by candidate.room_id
 	`
 	rooms := make([]int64, 0, len(roomIDs))
+	ctx = postgres.WithQueryName(ctx, "find_available_rooms")
 	if err := pgxscan.Select(ctx, s.db.Pool(ctx), &rooms, query, roomIDs, period.Start(), period.End()); err != nil {
 		return nil, err
 	}
@@ -189,6 +194,9 @@ func (s *Storage) Save(ctx context.Context, objects ...*entity.Booking) error {
 		oldVersions = append(oldVersions, int64(b.OldVersion()))
 		updated = append(updated, b.UpdatedAt())
 	}
+
+	ctx = postgres.WithQueryName(ctx, "update_booking")
+
 	tag, err := s.db.Pool(ctx).Exec(ctx, query, ids, statuses, versions, oldVersions, updated)
 	if err != nil {
 		return err
@@ -197,4 +205,58 @@ func (s *Storage) Save(ctx context.Context, objects ...*entity.Booking) error {
 		return app.NewConflictErr("Бронь изменилась одновременно")
 	}
 	return nil
+}
+
+// UpdateBookingsVersion увеличивает версию списка гостя и возвращает новое значение.
+func (s *Storage) UpdateBookingsVersion(ctx context.Context, guestID uuid.UUID) (int64, error) {
+	const query = `
+		insert into public.bookings_state as s (guest_id, version)
+		values ($1, 1)
+		on conflict (guest_id) do update set version = coalesce(s.version, 0) + 1
+		returning version
+	`
+	ctx = postgres.WithQueryName(ctx, "update_guest_bookings_version")
+	var version int64
+	err := s.db.Pool(ctx).QueryRow(ctx, query, guestID).Scan(&version)
+	return version, err
+}
+
+// List читает версию и все брони гостя одним запросом.
+func (s *Storage) List(ctx context.Context, guestID uuid.UUID) (entity.BookingList, error) {
+	const query = `
+		select
+			coalesce(state.version, 0) as bookings_version,
+			coalesce(
+				jsonb_agg(booking order by booking.created_at, booking.id)
+					filter (where booking.id is not null),
+				'[]'::jsonb
+			) as bookings
+		from (values ($1::uuid)) as guest(id)
+		left join public.bookings_state as state on state.guest_id = guest.id
+		left join public.bookings as booking on booking.guest_id = guest.id
+		group by state.version
+	`
+	var rows []struct {
+		Version  int64             `db:"bookings_version"`
+		Bookings []dao.ListBooking `db:"bookings"`
+	}
+
+	ctx = postgres.WithQueryName(ctx, "list_guest_bookings")
+	if err := pgxscan.Select(ctx, s.db.Pool(ctx), &rows, query, guestID); err != nil {
+		return entity.BookingList{}, err
+	}
+
+	snapshot := rows[0]
+	list := entity.BookingList{
+		Version:  vo.Version{Old: snapshot.Version},
+		Bookings: make([]*entity.Booking, 0, len(snapshot.Bookings)),
+	}
+	for _, row := range snapshot.Bookings {
+		booking, err := row.ConvertTo()
+		if err != nil {
+			return entity.BookingList{}, err
+		}
+		list.Bookings = append(list.Bookings, booking)
+	}
+	return list, nil
 }
