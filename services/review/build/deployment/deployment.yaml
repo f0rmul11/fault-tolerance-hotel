@@ -5,6 +5,7 @@ metadata:
   labels:
     app.kubernetes.io/name: review
     app.kubernetes.io/part-of: hotelflow
+    stability.hotelflow.io/protocol: grpc
 spec:
   replicas: 1
   revisionHistoryLimit: 3

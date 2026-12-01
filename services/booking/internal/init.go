@@ -80,7 +80,7 @@ func (a *App) initMainServer(ctx context.Context) error {
 			grpc.StatsHandler(traces.ServerHandler()),
 			grpc.StatsHandler(metrics.ServerHandler()),
 			grpc.InTapHandle(metrics.TapHandler),
-			grpc.ChainUnaryInterceptor(intercept.ErrorInterceptor(), intercept.AuthInterceptor()),
+			grpc.ChainUnaryInterceptor(metrics.ReplyOrigin("booking"), intercept.ErrorInterceptor(), intercept.AuthInterceptor()),
 			grpc.KeepaliveParams(keepalive.ServerParameters{
 				MaxConnectionIdle: config.Instance().GrpcServer.MaxConnectionIdle,
 				MaxConnectionAge:  config.Instance().GrpcServer.MaxConnectionAge,
@@ -176,7 +176,8 @@ func (a *App) initGrpcConn(_ context.Context) error {
 		var err error
 		conn, err := grpc.NewClient(address,
 			grpc.WithStatsHandler(traces.ClientHandler()),
-			grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithDisableRetry())
+			grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithDisableRetry(),
+			grpc.WithChainUnaryInterceptor(metrics.LogicalCalls(srv)))
 		if err != nil {
 			return fmt.Errorf(
 				"не удалось инициализировать grpc соединение к %s : %s",

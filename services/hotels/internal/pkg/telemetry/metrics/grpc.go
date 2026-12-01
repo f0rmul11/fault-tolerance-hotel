@@ -5,7 +5,9 @@ import (
 	"strings"
 	"time"
 
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/stats"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/tap"
@@ -82,4 +84,16 @@ func knownMethod(method string) string {
 		return "unknown"
 	}
 	return "/" + service + "/" + name
+}
+
+// ReplyOrigin marks application errors before they leave the outermost server
+// interceptor. Successful calls already prove the destination sent a reply.
+func ReplyOrigin(service string) grpc.UnaryServerInterceptor {
+	return func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+		reply, err := handler(ctx, req)
+		if err != nil {
+			_ = grpc.SetTrailer(ctx, metadata.Pairs("x-hotelflow-responder", service))
+		}
+		return reply, err
+	}
 }

@@ -5,6 +5,9 @@ metadata:
   labels:
     app.kubernetes.io/name: notification
     app.kubernetes.io/part-of: hotelflow
+    stability.hotelflow.io/protocol: async
+    stability.hotelflow.io/consumer-group: notification-booking-events
+    stability.hotelflow.io/topic: booking.events.v1
 spec:
   replicas: 1
   revisionHistoryLimit: 3

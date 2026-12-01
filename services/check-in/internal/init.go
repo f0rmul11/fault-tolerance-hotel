@@ -92,6 +92,7 @@ func (a *App) initMainServer(ctx context.Context) error {
 			grpc.StatsHandler(metrics.ServerHandler()),
 			grpc.InTapHandle(metrics.TapHandler),
 			grpc.ChainUnaryInterceptor(
+				metrics.ReplyOrigin("check-in"),
 				clientname.UnaryServerInterceptor(),
 				a.rateLimiter.UnaryServerInterceptor(),
 				intercept.ErrorInterceptor(),

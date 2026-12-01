@@ -76,7 +76,7 @@ func (a *App) initMainServer(_ context.Context) error {
 			grpc.StatsHandler(traces.ServerHandler()),
 			grpc.StatsHandler(metrics.ServerHandler()),
 			grpc.InTapHandle(metrics.TapHandler),
-			grpc.ChainUnaryInterceptor(intercept.ErrorInterceptor()),
+			grpc.ChainUnaryInterceptor(metrics.ReplyOrigin("hotels"), intercept.ErrorInterceptor()),
 			grpc.KeepaliveParams(keepalive.ServerParameters{
 				MaxConnectionIdle: config.Instance().GrpcServer.MaxConnectionIdle,
 				MaxConnectionAge:  config.Instance().GrpcServer.MaxConnectionAge,
@@ -188,6 +188,7 @@ func (a *App) initGrpcConn(_ context.Context) error {
 			grpc.WithTransportCredentials(insecure.NewCredentials()),
 			grpc.WithDisableRetry(),
 			grpc.WithChainUnaryInterceptor(
+				metrics.LogicalCalls(srv),
 				circuit.NewCircuitBreaker(config.Instance().Circuit).UnaryClientInterceptor(),
 			),
 		)

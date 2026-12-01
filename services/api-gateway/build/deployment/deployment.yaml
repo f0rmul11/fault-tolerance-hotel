@@ -5,6 +5,7 @@ metadata:
   labels:
     app.kubernetes.io/name: api-gateway
     app.kubernetes.io/part-of: hotelflow
+    stability.hotelflow.io/protocol: http
 spec:
   replicas: 1
   revisionHistoryLimit: 3

@@ -2,6 +2,7 @@ package metrics
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -32,7 +33,7 @@ func HTTP(next http.Handler) http.Handler {
 				code = http.StatusOK
 				if failure != nil {
 					code = http.StatusInternalServerError
-				} else if r.Context().Err() == context.Canceled {
+				} else if errors.Is(r.Context().Err(), context.Canceled) {
 					code = 499
 				}
 			}

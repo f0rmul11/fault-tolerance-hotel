@@ -65,10 +65,10 @@ spec:
           resources:
             requests:
               cpu: 100m
-              memory: 128Mi
+              memory: 512Mi
             limits:
               cpu: "1"
-              memory: 1Gi
+              memory: 1536Mi
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false

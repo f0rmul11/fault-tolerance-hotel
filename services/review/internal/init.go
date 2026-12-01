@@ -260,6 +260,7 @@ func (a *App) initTelemetry(ctx context.Context) error {
 // после ErrorInterceptor и измеряет обработку вместе с учебной задержкой.
 func reviewUnaryInterceptors(cfg loadshedding.Config) []grpc.UnaryServerInterceptor {
 	return []grpc.UnaryServerInterceptor{
+		metrics.ReplyOrigin("review"),
 		loadshedding.NewLoadShedding(cfg).UnaryServerInterceptor(),
 		intercept.ErrorInterceptor(),
 		intercept.DemoDelayInterceptor(),

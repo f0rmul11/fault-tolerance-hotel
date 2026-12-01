@@ -31,11 +31,13 @@ configMapGenerator:
     files:
       - prometheus.yaml
       - release-rules.yaml
+      - stability-rules.yaml
   - name: grafana-dashboard-providers
     files:
       - dashboards.yaml=grafana-dashboards.yaml
   - name: grafana-dashboards
     files:
       - service-overview.json=dashboards/service-overview.json
+      - service-stability.json=dashboards/service-stability.json
       - reliability-patterns.json=dashboards/reliability-patterns.json
       - events-pipeline.json=dashboards/events-pipeline.json

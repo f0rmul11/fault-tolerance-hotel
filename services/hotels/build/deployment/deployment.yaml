@@ -5,6 +5,9 @@ metadata:
   labels:
     app.kubernetes.io/name: hotels
     app.kubernetes.io/part-of: hotelflow
+    stability.hotelflow.io/protocol: grpc
+    stability.hotelflow.io/consumer-group: hotels-review-events
+    stability.hotelflow.io/topic: review.rating.events.v1
 spec:
   replicas: 3
   revisionHistoryLimit: 3

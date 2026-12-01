@@ -5,6 +5,9 @@ metadata:
   labels:
     app.kubernetes.io/name: check-in
     app.kubernetes.io/part-of: hotelflow
+    stability.hotelflow.io/protocol: grpc
+    stability.hotelflow.io/consumer-group: check-in-booking-events
+    stability.hotelflow.io/topic: booking.events.v1
 spec:
   replicas: 3
   revisionHistoryLimit: 3

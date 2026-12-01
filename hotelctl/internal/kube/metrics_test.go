@@ -24,7 +24,7 @@ func TestObservabilityUsesOTLPForAllSignals(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(c.ObservabilityComponents()) != 7 {
-		t.Fatal("observability must contain five backends and the Kafka and Kubernetes exporters")
+		t.Fatal("observability must contain the live observability stack")
 	}
 	deployments, pvcs := 0, 0
 	for _, object := range objects {
